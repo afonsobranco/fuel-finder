@@ -1,0 +1,6 @@
+{
+  "name": "fuel-finder",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test/core.test.mjs", "places": "node tools/build-places.mjs" }
+}

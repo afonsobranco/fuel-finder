@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fuel Finder</title>
+  <meta name="description" content="The cheapest fuel near you in mainland Portugal, from DGEG's official price list: diesel, petrol 95/98, premium fuels and LPG, by price or distance.">
+  <meta name="theme-color" content="#f7f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://precoscombustiveis.dgeg.gov.pt" crossorigin>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fuel Finder">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script>
+    // Apply the saved theme before first paint (key prefixed: the origin is shared with other tools).
+    try { var t = localStorage.getItem('fuel-finder-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f5f2; --surface: #ffffff; --surface-2: #f1ede8; --border: #e5dfd8; --border-strong: #cfc6bc;
+      --text: #1c1714; --muted: #5c534c; --faint: #867b72;
+      --accent: #ea580c; --accent-strong: #c2410c; --accent-btn: #c2410c; --accent-ink: #ffffff; --accent-soft: rgba(234, 88, 12, 0.1);
+      --ok: #15803d; --ok-soft: rgba(22, 163, 74, 0.11);
+      --warn: #a16207; --warn-soft: rgba(202, 138, 4, 0.13);
+      --danger: #b91c1c; --danger-soft: rgba(220, 38, 38, 0.09);
+      --star: #d97706;
+      --shadow: 0 1px 2px rgba(28, 23, 20, 0.05), 0 1px 3px rgba(28, 23, 20, 0.06);
+      --shadow-lg: 0 14px 40px rgba(28, 23, 20, 0.2);
+      --radius: 16px;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #14110f; --surface: #1d1916; --surface-2: #27221e; --border: #342e29; --border-strong: #4a423b;
+        --text: #eee9e4; --muted: #b2a89f; --faint: #837970;
+        --accent: #fb923c; --accent-strong: #fdba74; --accent-btn: #fb923c; --accent-ink: #1c0a00; --accent-soft: rgba(251, 146, 60, 0.13);
+        --ok: #4ade80; --ok-soft: rgba(74, 222, 128, 0.12);
+        --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12);
+        --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.12);
+        --star: #fbbf24;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #14110f; --surface: #1d1916; --surface-2: #27221e; --border: #342e29; --border-strong: #4a423b;
+      --text: #eee9e4; --muted: #b2a89f; --faint: #837970;
+      --accent: #fb923c; --accent-strong: #fdba74; --accent-btn: #fb923c; --accent-ink: #1c0a00; --accent-soft: rgba(251, 146, 60, 0.13);
+      --ok: #4ade80; --ok-soft: rgba(74, 222, 128, 0.12);
+      --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.12);
+      --star: #fbbf24;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--sans);
+      font-variant-numeric: tabular-nums; min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent-strong); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    body:has(dialog[open]) { overflow: hidden; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .wrap {
+      max-width: 1080px; margin: 0 auto;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    /* Header */
+    header.top { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; min-height: 44px; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+    .brand h1 { font-size: 19px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
+    .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand > div { min-width: 0; }
+    .icon-btn {
+      display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted); box-shadow: var(--shadow);
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .icon-btn.plain { border-color: transparent; background: transparent; box-shadow: none; }
+    .hub-link { text-decoration: none; }
+    .hub-link span { display: none; }
+
+    /* Cards */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .card-pad { padding: 16px; }
+    .stack > * + * { margin-top: 14px; }
+    .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; min-height: 28px; flex-wrap: wrap; }
+    .card-h h2 { font-size: 16px; margin: 0; letter-spacing: -0.005em; }
+    .card-h .aside { color: var(--muted); font-size: 13px; }
+    .hint { color: var(--muted); font-size: 13.5px; }
+    .hint.small { font-size: 12.5px; color: var(--faint); }
+    p.hint { margin: 0 0 12px; }
+
+    /* Fields and controls */
+    .field {
+      width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border-strong);
+      background: var(--surface); outline: none; min-width: 0; font-size: 16px;
+    }
+    .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .field::placeholder { color: var(--faint); }
+    select.field { appearance: none; -webkit-appearance: none; padding-right: 34px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23867b72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; }
+    .label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .fgroup + .fgroup { margin-top: 14px; }
+    .fhint { color: var(--faint); font-size: 12.5px; margin-top: 5px; }
+    .ferr { color: var(--danger); font-size: 13.5px; margin-top: 6px; }
+
+    .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; }
+    .seg.full { display: flex; width: 100%; }
+    .seg button { border: 0; background: transparent; min-height: 40px; padding: 0 10px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); flex: 1; line-height: 1.15; min-width: 0; white-space: nowrap; }
+    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+    .seg.small button { min-height: 34px; font-size: 13.5px; padding: 0 12px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 15px; border-radius: 12px;
+      border: 1px solid var(--border-strong); background: var(--surface); font-weight: 600; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--text);
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .btn.primary { background: var(--accent-btn); border-color: var(--accent-btn); color: var(--accent-ink); }
+    .btn.primary:hover { filter: brightness(1.06); background: var(--accent-btn); }
+    .btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .btn svg.i { width: 18px; height: 18px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Location */
+    .loc-row { display: flex; gap: 8px; }
+    .loc-row .search { position: relative; flex: 1; min-width: 0; }
+    .loc-row .search .field { padding-right: 44px; }
+    .loc-row .search .go { position: absolute; right: 3px; top: 3px; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: grid; place-items: center; }
+    .loc-row .search .go:hover { color: var(--text); background: var(--surface-2); }
+    .gps-btn { flex: none; }
+    .gps-btn span { display: none; }
+    .sugg { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-lg); position: absolute; left: 0; right: 0; z-index: 30; max-height: 300px; overflow-y: auto; }
+    .sugg li { padding: 10px 12px; border-radius: 9px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+    .sugg li small { color: var(--faint); font-size: 12.5px; white-space: nowrap; }
+    .sugg li[aria-selected="true"], .sugg li:hover { background: var(--surface-2); }
+    .sugg li.osm { color: var(--accent-strong); font-weight: 600; }
+    .where { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 22px; }
+    .where svg.i { width: 17px; height: 17px; color: var(--accent); }
+    .where b { color: var(--text); font-weight: 650; }
+    .opts { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+
+    /* Banners */
+    .banner { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 14px; font-size: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+    .banner svg.i { margin-top: 1px; }
+    .banner.warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+    .banner.warn svg.i { color: var(--warn); }
+    .banner.err { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+    .banner.err svg.i { color: var(--danger); }
+    .banner .btn { margin-top: 8px; }
+    .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; vertical-align: 1px; }
+    .pill.best { background: var(--ok-soft); color: var(--ok); }
+    .pill.old { background: var(--warn-soft); color: var(--warn); }
+
+    /* Summary */
+    .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; }
+    .sum > div { padding: 12px 14px; min-width: 0; }
+    .sum > div + div { border-left: 1px solid var(--border); }
+    .sum .lbl { font-size: 11.5px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .sum .val { font-size: clamp(19px, 5.6vw, 24px); font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
+    .sum .val small { font-size: 12.5px; font-weight: 600; color: var(--faint); letter-spacing: 0; margin-left: 2px; }
+    .sum .best .val { color: var(--ok); }
+    .checked { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+    .checked .btn { min-height: 34px; padding: 0 10px; font-size: 13.5px; }
+
+    /* Station list */
+    .st-list { list-style: none; margin: 0; padding: 0; }
+    .st { display: flex; align-items: stretch; border-top: 1px solid var(--border); }
+    .st:first-child { border-top: 0; }
+    .st-main { flex: 1; min-width: 0; display: flex; gap: 14px; padding: 13px 4px 13px 16px; color: inherit; text-decoration: none; border-radius: 12px; }
+    .st-main:hover { background: var(--surface-2); }
+    .st-price { flex: none; width: 78px; text-align: left; }
+    .st-price b { display: block; font-size: 21px; font-weight: 780; letter-spacing: -0.02em; line-height: 1.15; }
+    .st-price small { font-size: 12px; color: var(--faint); font-weight: 600; }
+    .st-price .diff { display: block; font-size: 12px; color: var(--faint); margin-top: 2px; }
+    .st.first .st-price b { color: var(--ok); }
+    .st-info { flex: 1; min-width: 0; }
+    .st-name { font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+    .st-name .brand-n { text-transform: none; }
+    .st-addr { font-size: 13.5px; color: var(--muted); line-height: 1.35; margin-top: 1px; overflow-wrap: anywhere; }
+    .st-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: var(--faint); margin-top: 4px; align-items: center; }
+    .st-meta .dist { color: var(--text); font-weight: 650; }
+    .st-meta .old { color: var(--warn); font-weight: 650; }
+    .st-meta svg.i { width: 13px; height: 13px; vertical-align: -2px; }
+    .star-btn { flex: none; width: 48px; border: 0; background: transparent; color: var(--faint); display: grid; place-items: center; border-radius: 12px; }
+    .star-btn:hover { color: var(--star); background: var(--surface-2); }
+    .star-btn[aria-pressed="true"] { color: var(--star); }
+    .star-btn[aria-pressed="true"] svg.i { fill: currentColor; }
+    .list-foot { padding: 12px 16px 14px; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .empty { padding: 22px 16px; text-align: center; color: var(--muted); font-size: 14.5px; }
+    .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+
+    .skeleton { padding: 4px 0; }
+    .skeleton div { height: 58px; margin: 10px 16px; border-radius: 10px; background: linear-gradient(90deg, var(--surface-2), var(--border), var(--surface-2)); background-size: 200% 100%; animation: sk 1.2s linear infinite; }
+    @keyframes sk { to { background-position: -200% 0; } }
+
+    /* Welcome */
+    .welcome { text-align: center; padding: 26px 18px; }
+    .welcome .big-ic { width: 56px; height: 56px; border-radius: 16px; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); margin-bottom: 10px; }
+    .welcome .big-ic svg.i { width: 28px; height: 28px; }
+    .welcome h2 { margin: 0 0 6px; font-size: 18px; }
+    .welcome p { margin: 0 auto 14px; max-width: 420px; color: var(--muted); font-size: 14.5px; }
+
+    .credit { font-size: 12.5px; color: var(--faint); margin-top: 12px; line-height: 1.5; }
+    .about { color: var(--faint); font-size: 13px; text-align: center; margin-top: 22px; }
+    .note { font-size: 14px; color: var(--muted); }
+    .note p { margin: 0 0 10px; }
+    .note ul { margin: 0 0 10px; padding-left: 18px; }
+    .note li + li { margin-top: 4px; }
+    .sub-h { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); margin: 18px 0 8px; }
+    .divider { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
+    blockquote { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 13.5px; }
+
+    /* Dialogs */
+    dialog {
+      border: 0; padding: 0; color: var(--text); background: var(--surface); box-shadow: var(--shadow-lg);
+      width: 100%; max-width: 100%; max-height: 100%; height: 100%; margin: 0; border-radius: 0;
+    }
+    dialog::backdrop { background: rgba(12, 10, 8, 0.55); }
+    dialog[open] { display: flex; flex-direction: column; }
+    .dlg-head { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); border-bottom: 1px solid var(--border); flex: none; }
+    .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }
+    .dlg-body { padding: 16px max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+
+    /* Toast */
+    .toast {
+      position: fixed; z-index: 100; left: 50%; transform: translateX(-50%);
+      bottom: calc(20px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); width: max-content;
+      display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 50px;
+      background: var(--text); color: var(--bg); border-radius: 14px; box-shadow: var(--shadow-lg); font-size: 14.5px;
+    }
+    .toast button { border: 0; background: transparent; color: #fdba74; font-weight: 700; min-height: 40px; padding: 0 12px; border-radius: 8px; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast button { color: #c2410c; } }
+    :root[data-theme="dark"] .toast button { color: #c2410c; }
+
+    @media (min-width: 400px) {
+      .hub-link { display: inline-flex; width: auto; padding: 0 13px 0 11px; gap: 7px; font-weight: 600; font-size: 14px; } .hub-link span { display: inline; }
+    }
+    @media (min-width: 560px) {
+      .opts { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+      .gps-btn { width: auto; padding: 0 14px; } .gps-btn span { display: inline; }
+      .st-price { width: 88px; }
+    }
+    @media (min-width: 700px) {
+      dialog { height: auto; max-height: calc(100% - 48px); max-width: 600px; margin: auto; border-radius: 20px; }
+      .dlg-head { padding-top: 10px; }
+    }
+    @media (min-width: 900px) {
+      .wrap { padding-top: 24px; padding-bottom: 60px; }
+      header.top { margin-bottom: 22px; }
+      .layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
+      .layout > * + * { margin-top: 0; }
+      .side { position: sticky; top: 16px; }
+    }
+    @media (max-width: 374px) { .brand p { display: none; } .st-price { width: 70px; } .st-main { gap: 10px; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+      <symbol id="i-pump" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M2.5 21h13"/><path d="M7 7h4v3.5H7z"/><path d="M14 12h2a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 0 3 0V9l-3-3.5"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17v.1"/></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5V6z"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="icons/favicon.svg" alt="" width="36" height="36">
+        <div><h1>Fuel Finder</h1><p>Cheapest fuel near you · DGEG prices</p></div>
+      </div>
+      <a class="icon-btn hub-link" href="https://afonsobranco.github.io/" title="All tools" aria-label="All tools"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>All tools</span></a>
+      <button type="button" class="icon-btn" id="info-btn" aria-label="About the data" title="About the data"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button>
+      <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch to dark mode"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
+    </header>
+
+    <main class="layout stack">
+      <div class="side stack">
+        <section class="card card-pad" aria-labelledby="search-h">
+          <h2 class="sr-only" id="search-h">Search</h2>
+          <div class="fgroup">
+            <label class="label" for="fuel">Fuel</label>
+            <select class="field" id="fuel"></select>
+          </div>
+          <div class="fgroup">
+            <label class="label" for="place">Near</label>
+            <div class="loc-row">
+              <div class="search">
+                <input class="field" id="place" type="search" placeholder="Place or postcode" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"
+                  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" aria-describedby="place-err">
+                <button type="button" class="go" id="place-go" aria-label="Search this place"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
+                <ul class="sugg" id="sugg" role="listbox" aria-label="Places" hidden></ul>
+              </div>
+              <button type="button" class="btn icon-btn gps-btn" id="gps-btn" aria-label="Use my location" title="Use my location"><svg class="i" aria-hidden="true"><use href="#i-locate"/></svg><span>My location</span></button>
+            </div>
+            <div class="ferr" id="place-err" hidden></div>
+            <div class="where" id="where" aria-live="polite"></div>
+          </div>
+          <div class="opts">
+            <div>
+              <span class="label" id="radius-l">Within</span>
+              <div class="seg full" role="group" aria-labelledby="radius-l" id="radius-seg"></div>
+            </div>
+            <div>
+              <span class="label" id="sort-l">Sort by</span>
+              <div class="seg full" role="group" aria-labelledby="sort-l" id="sort-seg">
+                <button type="button" data-sort="price">Price</button>
+                <button type="button" data-sort="distance">Distance</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="favs-card" aria-labelledby="favs-h" hidden>
+          <div class="card-pad" style="padding-bottom:6px"><div class="card-h" style="margin:0"><h2 id="favs-h">Favourite stations</h2><span class="aside" id="favs-aside"></span></div></div>
+          <ul class="st-list" id="favs-list"></ul>
+        </section>
+      </div>
+
+      <section aria-labelledby="results-h" class="stack" id="results-wrap">
+        <h2 class="sr-only" id="results-h">Stations</h2>
+        <div id="status" aria-live="polite"></div>
+        <div class="card" id="results"></div>
+        <p class="credit" id="credit">Prices from <a href="https://precoscombustiveis.dgeg.gov.pt/" target="_blank" rel="noopener">DGEG – Preços dos Combustíveis Online</a> (Direção-Geral de Energia e Geologia), as reported by each station, with the date and time the station last updated them. Mainland Portugal only.</p>
+      </section>
+    </main>
+    <p class="about">Fuel Finder · no accounts, no tracking<br><a href="https://github.com/afonsobranco/fuel-finder" rel="noopener">Source on GitHub</a></p>
+  </div>
+
+  <!-- About -->
+  <dialog id="info-dlg" aria-labelledby="info-h">
+    <div class="dlg-head"><h2 id="info-h">About the data</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body note">
+      <p>Prices come from <a href="https://precoscombustiveis.dgeg.gov.pt/" target="_blank" rel="noopener">Preços dos Combustíveis Online</a>, the official price list run by the <strong>Direção-Geral de Energia e Geologia (DGEG)</strong>. By law (Decreto-Lei n.º 243/2008) every station in mainland Portugal reports its prices there before they apply. The stations, not DGEG, are responsible for keeping them up to date.</p>
+      <ul>
+        <li>Each price shows the date and time the station <strong>last updated it</strong>. Prices not updated for <span id="old-days">7</span> days or more are flagged and hidden until you ask for them: they may no longer be what the pump shows.</li>
+        <li>The app asks DGEG again after 15 minutes at most. When it can't (offline, or DGEG is down) it shows the last results it has, with how old they are.</li>
+        <li>Distances are in a straight line, not by road.</li>
+        <li>The Azores and Madeira aren't in DGEG's list.</li>
+      </ul>
+      <h3 class="sub-h">DGEG's terms of use</h3>
+      <blockquote lang="pt">“A informação disponível neste sítio é gratuita, podendo ser utilizada livremente.”</blockquote>
+      <p>Reuse must name DGEG as the source, show the date and time of each price's last update, and reproduce the information faithfully. This app does all three and shows prices exactly as DGEG publishes them.</p>
+      <h3 class="sub-h">Privacy</h3>
+      <ul>
+        <li>Your location stays on this device. DGEG is only asked for one fuel across whole districts (the one you're in and any neighbour within the radius), never for your position.</li>
+        <li>Place names and postcodes are matched against a list built into the app. Only if you pick <em>Search OpenStreetMap</em> is the text you typed sent to <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener">Nominatim</a> (OpenStreetMap Foundation, <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">privacy policy</a>). Don't type a home address there.</li>
+        <li>Directions open your maps app with the station's position only.</li>
+        <li>Favourites, your fuel and the last results are kept in this browser. No account, no analytics.</li>
+      </ul>
+      <h3 class="sub-h">Appearance</h3>
+      <div class="seg full" role="group" aria-label="Theme" id="theme-seg">
+        <button type="button" data-theme-choice="system">System</button>
+        <button type="button" data-theme-choice="light">Light</button>
+        <button type="button" data-theme-choice="dark">Dark</button>
+      </div>
+      <p class="hint small" style="margin:14px 0 0">Place search data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Built-in place list derived from DGEG's station list.</p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-act" hidden>Undo</button></div>
+
+  <script type="module" src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
