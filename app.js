@@ -17,13 +17,14 @@ let fuels = C.FUELS;
 const cachedFuels = readJSON(K.fuels);
 if (cachedFuels && Array.isArray(cachedFuels.list)) fuels = C.fuelsFromApi(cachedFuels.list) || fuels;
 
-const prefs = Object.assign({ fuel: C.DEFAULT_FUEL, radius: 5, sort: 'price', showOld: false }, readJSON(K.prefs) || {});
+const prefs = Object.assign({ fuel: C.DEFAULT_FUEL, radius: 5, sort: 'price', showOld: false, view: 'list' }, readJSON(K.prefs) || {});
 if (!C.RADII.includes(prefs.radius)) prefs.radius = 5;
 if (prefs.sort !== 'distance') prefs.sort = 'price';
+if (prefs.view !== 'map') prefs.view = 'list';
 let favs = C.normaliseFavs(readJSON(K.favs));
 let place = readJSON(K.place);
 if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) place = null;
-const savePrefs = () => writeJSON(K.prefs, { fuel: prefs.fuel, radius: prefs.radius, sort: prefs.sort, showOld: prefs.showOld });
+const savePrefs = () => writeJSON(K.prefs, { fuel: prefs.fuel, radius: prefs.radius, sort: prefs.sort, showOld: prefs.showOld, view: prefs.view });
 const saveFavs = () => writeJSON(K.favs, favs);
 const savePlace = () => (place ? writeJSON(K.place, place) : store.del(K.place));
 
@@ -71,6 +72,7 @@ function renderThemeUi() {
     if (c === 'system') m.content = m.media.includes('dark') ? '#14110f' : '#f7f5f2';
     else m.content = c === 'dark' ? '#14110f' : '#f7f5f2';
   });
+  if (mapCtl) mapCtl.setDark(dark);
 }
 $('#theme-btn').addEventListener('click', () => applyTheme(effectiveDark() ? 'light' : 'dark'));
 $$('#theme-seg button').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.themeChoice)));
@@ -397,6 +399,8 @@ function statusBanner(r) {
 
 function renderResults() {
   const box = $('#results'), st = $('#status');
+  renderViewBar();
+  unmountMap(); // put back below only if this render shows results in the Map view
   if (!place) {
     st.innerHTML = '';
     box.innerHTML = `<div class="welcome"><div class="big-ic">${icon('pump')}</div><h2>Cheapest fuel near you</h2>
@@ -448,8 +452,124 @@ function renderResults() {
       ? `Showing ${old.length} older price${old.length === 1 ? '' : 's'} (not updated for ${C.OLD_DAYS}+ days), flagged. They don't count towards cheapest and median.`
       : `${old.length} station${old.length === 1 ? '' : 's'} hidden: price not updated for ${C.OLD_DAYS} days or more.`}</span>
       <button type="button" class="btn small" data-toggle-old>${prefs.showOld ? 'Hide them' : 'Show them'}</button></div>` : '';
-  box.innerHTML = head + sumHtml + checked + `<div style="border-top:1px solid var(--border)">${list}</div>` + foot;
+  if (prefs.view === 'map') {
+    box.innerHTML = head + sumHtml + checked + (shown.length ? '' : `<div style="border-top:1px solid var(--border)">${list}</div>`) + '<div id="map-slot"></div>' + foot;
+    mountMap({ r, shown, cheapestId, sum });
+  } else {
+    box.innerHTML = head + sumHtml + checked + `<div style="border-top:1px solid var(--border)">${list}</div>` + foot;
+  }
 }
+
+/* ---------- Map view (MapLibre and map.js load only when it's opened) ---------- */
+let mapCtl = null, mapLoading = null, mapProblem = null, mapData = null, selectedId = null;
+
+function renderViewBar() {
+  $('#view-bar').hidden = !place;
+  $$('#view-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === prefs.view)));
+  $('#view-hint').textContent = prefs.view === 'map' ? 'Tap a station for details' : '';
+}
+function setView(v) {
+  if (v === prefs.view) return;
+  prefs.view = v; savePrefs();
+  if (v === 'list') selectedId = null;
+  renderResults();
+}
+$('#view-seg').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view); });
+
+function unmountMap() {
+  const w = $('#map-wrap');
+  if (w.parentElement.id !== 'map-home') $('#map-home').append(w);
+}
+function mountMap(d) {
+  const slot = $('#map-slot');
+  if (!slot) return;
+  slot.append($('#map-wrap'));
+  mapData = d;
+  if (selectedId != null && !d.shown.some(s => s.id === selectedId)) selectedId = null;
+  renderSheet(); renderMapMsg(); renderMapNote();
+  ensureMap().then(() => { if (mapCtl && $('#map-slot')) { requestAnimationFrame(() => mapCtl.resize()); pushMapData(); } });
+}
+function pushMapData() {
+  if (!mapCtl || !mapData) return;
+  const { r, shown, cheapestId, sum } = mapData;
+  const isOld = s => C.priceAge(s.updated).level !== 'ok';
+  mapCtl.update({
+    stations: shown.map(s => ({ id: s.id, lat: s.lat, lon: s.lon, price: s.price, old: isOld(s) })),
+    place: { lat: r.lat, lon: r.lon, kind: place ? place.kind : 'place' }, radius: r.radius,
+    cheapestId, min: sum ? sum.min : 0, max: sum ? sum.max : 0,
+    favIds: new Set(favs.map(f => f.id)),
+    labelFor: s => C.fmtPrice(s.price) + (s.old ? ' (old)' : ''),
+    fitKey: [r.fuelId, r.lat, r.lon, r.radius, prefs.showOld].join('|'),
+    selected: selectedId,
+  });
+}
+function ensureMap() {
+  if (mapCtl) return Promise.resolve();
+  if (mapLoading) return mapLoading;
+  if (mapProblem === 'webgl') return Promise.resolve();
+  if (!navigator.onLine) { mapProblem = 'offline'; renderMapMsg(); return Promise.resolve(); }
+  mapLoading = (async () => {
+    try {
+      const M = await import('./map.js');
+      mapCtl = await M.createMap($('#map'), {
+        dark: effectiveDark(),
+        onSelect: id => { selectedId = id; renderSheet(); },
+        onProblem: kind => { mapProblem = kind === 'webgl' ? 'webgl' : (navigator.onLine ? 'style' : 'offline'); renderMapMsg(); },
+        onReady: () => { if (mapProblem && mapProblem !== 'webgl') { mapProblem = null; renderMapMsg(); } renderMapNote(); },
+      });
+    } catch (e) {
+      mapProblem = navigator.onLine ? 'style' : 'offline';
+      renderMapMsg();
+    } finally { mapLoading = null; }
+  })();
+  return mapLoading;
+}
+function retryMap() {
+  if (mapCtl && !mapCtl.ready) { mapCtl.remove(); mapCtl = null; }
+  mapProblem = null; renderMapMsg();
+  ensureMap().then(() => { if (mapCtl && $('#map-slot')) { mapCtl.resize(); pushMapData(); } });
+}
+function renderMapMsg() {
+  const el = $('#map-msg');
+  if (!mapProblem) { el.hidden = true; el.innerHTML = ''; return; }
+  const [title, body] = {
+    offline: ['The map needs a connection', 'You\'re offline. The list still shows the last prices it loaded, with their age.'],
+    style: ['The map didn\'t load', 'The map service didn\'t answer. Check your connection and try again, or use the list.'],
+    webgl: ['This browser can\'t draw the map', 'The map needs WebGL, which is off or not supported here. The list has the same stations.'],
+  }[mapProblem];
+  el.innerHTML = `<div><div class="big-ic">${icon(mapProblem === 'offline' ? 'offline' : 'map')}</div><b>${title}</b>${body}
+    <div class="btn-row"><button type="button" class="btn primary" data-view-list>${icon('list')}Show the list</button>${mapProblem !== 'webgl' ? `<button type="button" class="btn" data-map-retry>${icon('refresh')}Try again</button>` : ''}</div></div>`;
+  el.hidden = false;
+}
+function renderMapNote() {
+  const n = $('#map-note');
+  const show = !navigator.onLine && !!mapCtl && mapCtl.ready && !mapProblem;
+  n.hidden = !show;
+  n.textContent = show ? 'Offline: only parts of the map already loaded can show.' : '';
+}
+function renderSheet() {
+  const el = $('#map-sheet'), d = mapData;
+  const s = d && selectedId != null ? d.shown.find(x => x.id === selectedId) : null;
+  $('#map-fit').hidden = !!s;
+  if (!s) { el.hidden = true; el.innerHTML = ''; return; }
+  const min = d.sum ? d.sum.min : null;
+  const current = C.priceAge(s.updated).level === 'ok';
+  el.innerHTML = `<button type="button" class="sheet-close" data-sheet-close aria-label="Close station details">${icon('x')}</button>
+    <ul class="st-list">${stationRow(s, { best: s.id === d.cheapestId, diff: min != null && current && s.id !== d.cheapestId ? s.price - min : null })}</ul>
+    <div class="go-dir"><a class="btn primary" href="${esc(C.directionsUrl(s, IOS))}" target="_blank" rel="noopener">${icon('nav')}Directions</a></div>`;
+  el.hidden = false;
+}
+$('#map-wrap').addEventListener('click', e => {
+  if (e.target.closest('[data-sheet-close]')) { selectedId = null; renderSheet(); if (mapCtl) mapCtl.select(null); return; }
+  if (e.target.closest('[data-view-list]')) { setView('list'); return; }
+  if (e.target.closest('[data-map-retry]')) { retryMap(); return; }
+  if (e.target.closest('#map-fit')) { if (mapCtl) mapCtl.fit(); }
+});
+window.addEventListener('offline', renderMapNote);
+window.addEventListener('online', () => {
+  renderMapNote();
+  if (prefs.view === 'map' && mapProblem && mapProblem !== 'webgl' && $('#map-slot')) retryMap();
+});
 
 $('#results-wrap').addEventListener('click', e => {
   if (e.target.closest('[data-refresh]')) { runSearch({ force: true }); return; }

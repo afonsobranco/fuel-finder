@@ -29,7 +29,7 @@
       --ok: #15803d; --ok-soft: rgba(22, 163, 74, 0.11);
       --warn: #a16207; --warn-soft: rgba(202, 138, 4, 0.13);
       --danger: #b91c1c; --danger-soft: rgba(220, 38, 38, 0.09);
-      --star: #d97706;
+      --star: #d97706; --lg-cheap: #15803d; --lg-mid: #ca8a04; --lg-dear: #dc2626;
       --shadow: 0 1px 2px rgba(28, 23, 20, 0.05), 0 1px 3px rgba(28, 23, 20, 0.06);
       --shadow-lg: 0 14px 40px rgba(28, 23, 20, 0.2);
       --radius: 16px;
@@ -44,7 +44,7 @@
         --ok: #4ade80; --ok-soft: rgba(74, 222, 128, 0.12);
         --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12);
         --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.12);
-        --star: #fbbf24;
+        --star: #fbbf24; --lg-cheap: #4ade80; --lg-mid: #fbbf24; --lg-dear: #f87171;
         --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
       }
     }
@@ -56,7 +56,7 @@
       --ok: #4ade80; --ok-soft: rgba(74, 222, 128, 0.12);
       --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12);
       --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.12);
-      --star: #fbbf24;
+      --star: #fbbf24; --lg-cheap: #4ade80; --lg-mid: #fbbf24; --lg-dear: #f87171;
       --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
     }
 
@@ -218,6 +218,40 @@
     .welcome h2 { margin: 0 0 6px; font-size: 18px; }
     .welcome p { margin: 0 auto 14px; max-width: 420px; color: var(--muted); font-size: 14.5px; }
 
+    /* List / Map */
+    .view-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .view-bar .seg { width: 190px; }
+    .view-bar .seg button svg.i { width: 17px; height: 17px; vertical-align: -3px; margin-right: 5px; }
+    .view-bar .hint { margin: 0; font-size: 12.5px; color: var(--faint); text-align: right; }
+    .map-wrap { position: relative; height: clamp(340px, 60vh, 640px); border-top: 1px solid var(--border); background: var(--surface-2); overflow: hidden; }
+    .map-wrap .map { position: absolute; inset: 0; }
+    .map-legend { position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; max-width: calc(100% - 70px);
+      padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 12px; color: var(--muted); pointer-events: none; }
+    .map-legend .scale { display: inline-flex; align-items: center; gap: 5px; }
+    .map-legend .bar { width: 46px; height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--lg-cheap), var(--lg-mid), var(--lg-dear)); }
+    .map-legend .ring { width: 11px; height: 11px; border-radius: 50%; border: 3px solid var(--star); display: inline-block; vertical-align: -1px; }
+    .map-fit { position: absolute; right: 10px; bottom: 34px; z-index: 2; width: 44px; height: 44px; }
+    .map-note { position: absolute; left: 10px; right: 60px; bottom: 34px; z-index: 2; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    .map-msg { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; padding: 24px; background: var(--surface-2); color: var(--muted); font-size: 14.5px; }
+    .map-msg b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+    .map-msg .big-ic { width: 52px; height: 52px; border-radius: 16px; display: inline-grid; place-items: center; background: var(--surface); color: var(--muted); margin-bottom: 10px; }
+    .map-msg .btn-row { justify-content: center; margin-top: 14px; }
+    .map-sheet { position: absolute; left: 8px; right: 8px; bottom: 30px; z-index: 3; max-height: calc(100% - 70px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow-lg); }
+    .map-sheet .st { border-top: 0; }
+    .map-sheet .sheet-close { position: absolute; top: 4px; right: 4px; z-index: 1; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--faint); display: grid; place-items: center; }
+    .map-sheet .sheet-close:hover { background: var(--surface-2); color: var(--text); }
+    .map-sheet .st-main { padding-top: 16px; padding-right: 8px; }
+    .map-sheet .star-btn { margin-top: 30px; height: 48px; }
+    .map-sheet .go-dir { display: flex; gap: 8px; padding: 0 12px 12px 12px; }
+    .map-sheet .go-dir .btn { flex: 1; }
+    .map-wrap .maplibregl-ctrl-attrib { font-size: 11px; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--muted); }
+    .map-wrap .maplibregl-ctrl-attrib a { color: var(--muted); }
+    .map-wrap .maplibregl-ctrl-group { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 12px; overflow: hidden; }
+    .map-wrap .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+    .map-wrap .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .map-wrap .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); } }
+    :root[data-theme="dark"] .map-wrap .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); }
+
     .credit { font-size: 12.5px; color: var(--faint); margin-top: 12px; line-height: 1.5; }
     .about { color: var(--faint); font-size: 13px; text-align: center; margin-top: 22px; }
     .note { font-size: 14px; color: var(--muted); }
@@ -292,6 +326,9 @@
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5V6z"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
       <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/></symbol>
     </defs>
   </svg>
 
@@ -351,6 +388,13 @@
 
       <section aria-labelledby="results-h" class="stack" id="results-wrap">
         <h2 class="sr-only" id="results-h">Stations</h2>
+        <div class="view-bar" id="view-bar" hidden>
+          <div class="seg full" role="group" aria-label="Show stations as" id="view-seg">
+            <button type="button" data-view="list"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>List</button>
+            <button type="button" data-view="map"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Map</button>
+          </div>
+          <p class="hint" id="view-hint"></p>
+        </div>
         <div id="status" aria-live="polite"></div>
         <div class="card" id="results"></div>
         <p class="credit" id="credit">Prices from <a href="https://precoscombustiveis.dgeg.gov.pt/" target="_blank" rel="noopener">DGEG – Preços dos Combustíveis Online</a> (Direção-Geral de Energia e Geologia), as reported by each station, with the date and time the station last updated them. Mainland Portugal only.</p>
@@ -378,6 +422,7 @@
         <li>Your location stays on this device. DGEG is only asked for one fuel across whole districts (the one you're in and any neighbour within the radius), never for your position.</li>
         <li>Place names and postcodes are matched against a list built into the app. Only if you pick <em>Search OpenStreetMap</em> is the text you typed sent to <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener">Nominatim</a> (OpenStreetMap Foundation, <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">privacy policy</a>). Don't type a home address there.</li>
         <li>Directions open your maps app with the station's position only.</li>
+        <li>Opening the <strong>Map</strong> view loads map tiles from <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> (served through Cloudflare), which tells them the area shown on the map, along with your IP address and browser, as any web request does. The List view sends nothing to them. Map tiles aren't downloaded ahead or saved for offline use.</li>
         <li>Favourites, your fuel and the last results are kept in this browser. No account, no analytics.</li>
       </ul>
       <h3 class="sub-h">Appearance</h3>
@@ -386,9 +431,21 @@
         <button type="button" data-theme-choice="light">Light</button>
         <button type="button" data-theme-choice="dark">Dark</button>
       </div>
-      <p class="hint small" style="margin:14px 0 0">Place search data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Built-in place list derived from DGEG's station list.</p>
+      <p class="hint small" style="margin:14px 0 0">Place search and map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Map tiles by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, drawn with <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a> (BSD-3-Clause). Built-in place list derived from DGEG's station list.</p>
     </div>
   </dialog>
+
+  <!-- The map lives here while it isn't shown, so it survives re-renders of the results card -->
+  <div id="map-home" hidden>
+    <div class="map-wrap" id="map-wrap">
+      <div class="map" id="map" role="region" aria-label="Map of the stations. The list view has the same stations as text."></div>
+      <div class="map-legend" id="map-legend" aria-hidden="true"><span class="scale">cheaper <span class="bar"></span> dearer</span><span><span class="ring"></span> favourite</span></div>
+      <button type="button" class="icon-btn map-fit" id="map-fit" aria-label="Fit the map to the results" title="Fit to results"><svg class="i" aria-hidden="true"><use href="#i-fit"/></svg></button>
+      <div class="map-note" id="map-note" role="status" hidden></div>
+      <div class="map-sheet" id="map-sheet" hidden></div>
+      <div class="map-msg" id="map-msg" hidden></div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-act" hidden>Undo</button></div>
 
