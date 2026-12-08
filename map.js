@@ -84,10 +84,11 @@ export async function createMap(el, { dark, onSelect, onProblem, onReady }) {
       'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5,
       'text-anchor': 'bottom', 'text-offset': [0, -0.75], 'symbol-sort-key': ['get', 'rank'], 'text-padding': 3,
     }, paint: { 'text-color': ['case', ['get', 'old'], p.old, p.text], 'text-halo-color': p.halo, 'text-halo-width': 2 } });
-    // The cheapest station always shows its label, drawn last so nothing hides it.
+    // The cheapest station always shows its label. It sits above st-label, so it is placed
+    // first; other labels then keep clear of it (ignore-placement stays false).
     map.addLayer({ id: 'st-best', type: 'symbol', source: 'st', filter: ['get', 'cheapest'], layout: {
       'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 15,
-      'text-anchor': 'bottom', 'text-offset': [0, -0.85], 'text-allow-overlap': true, 'text-ignore-placement': true,
+      'text-anchor': 'bottom', 'text-offset': [0, -0.85], 'text-allow-overlap': true, 'text-padding': 3,
     }, paint: { 'text-color': p.cheap, 'text-halo-color': p.halo, 'text-halo-width': 2.5 } });
     map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: {
       'circle-radius': 7.5, 'circle-color': ['case', ['get', 'gps'], p.me, p.accent], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3,
@@ -153,6 +154,16 @@ export async function createMap(el, { dark, onSelect, onProblem, onReady }) {
   return {
     update(d) { data = d; if (d.selected !== undefined) selected = d.selected; apply(); },
     select(id) { selected = id; if (styleReady) map.setFilter('st-sel', ['==', ['get', 'id'], id ?? -1]); },
+    // Pan just enough that the station stays visible above the details sheet (bottom px).
+    reveal(id, bottom) {
+      const s = data && data.stations.find(x => x.id === id);
+      if (!s) return;
+      const c = map.getContainer(), w = c.clientWidth, h = c.clientHeight;
+      const p = map.project([s.lon, s.lat]);
+      const minY = 56, maxY = Math.max(minY, h - bottom - 28);
+      if (p.y >= minY && p.y <= maxY && p.x >= 28 && p.x <= w - 28) return;
+      map.panBy([p.x - w / 2, p.y - (minY + maxY) / 2], { duration: 350 });
+    },
     fit() { fit(true); },
     resize() { map.resize(); },
     setDark(d) {

@@ -558,6 +558,7 @@ function renderSheet() {
     <ul class="st-list">${stationRow(s, { best: s.id === d.cheapestId, diff: min != null && current && s.id !== d.cheapestId ? s.price - min : null })}</ul>
     <div class="go-dir"><a class="btn primary" href="${esc(C.directionsUrl(s, IOS))}" target="_blank" rel="noopener">${icon('nav')}Directions</a></div>`;
   el.hidden = false;
+  if (mapCtl && mapCtl.reveal) mapCtl.reveal(s.id, el.offsetHeight + 30);
 }
 $('#map-wrap').addEventListener('click', e => {
   if (e.target.closest('[data-sheet-close]')) { selectedId = null; renderSheet(); if (mapCtl) mapCtl.select(null); return; }
