@@ -502,6 +502,9 @@ function pushMapData() {
     fitKey: [r.fuelId, r.lat, r.lon, r.radius, prefs.showOld].join('|'),
     selected: selectedId,
   });
+  // A refit (new fuel, place or radius) can leave the open station under the sheet.
+  const sh = $('#map-sheet');
+  if (selectedId != null && !sh.hidden) mapCtl.reveal(selectedId, sh.offsetHeight + 30);
 }
 function ensureMap() {
   if (mapCtl) return Promise.resolve();
