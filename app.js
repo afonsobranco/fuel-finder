@@ -105,8 +105,15 @@ function fetchJSON(url, ms = 20000) {
     .then(r => { if (!r.ok) throw new Error(`DGEG answered ${r.status}`); return r.json(); })
     .finally(() => clearTimeout(timer));
 }
-/* Returns { data, at, stale, error } */
-async function getDGEG(url, { force = false } = {}) {
+/* Returns { data, at, stale, error }. Simultaneous calls for the same URL share one request. */
+const inFlight = new Map();
+function getDGEG(url, opts = {}) {
+  if (inFlight.has(url)) return inFlight.get(url);
+  const p = getDGEGOnce(url, opts).finally(() => inFlight.delete(url));
+  inFlight.set(url, p);
+  return p;
+}
+async function getDGEGOnce(url, { force = false } = {}) {
   const cached = await readCached(url);
   const now = Date.now();
   const recentlyAsked = now - (lastAsked.get(url) || 0) < C.REFRESH_GAP_MS;
@@ -344,7 +351,10 @@ async function runSearch({ force = false } = {}) {
     if (seq !== searchSeq) return;
     const stations = C.nearby(all, q.lat, q.lon, q.radius);
     lastResults = { ...q, at: Number.isFinite(oldest) ? oldest : Date.now(), stale, error, stations };
-    writeJSON(K.last, lastResults);
+    // Saved for offline use, with only the fields the list needs (the origin's storage is shared with other tools)
+    const keep = ({ id, name, brand, address, locality, municipality, lat, lon, price, updated, updatedText, dist }) =>
+      ({ id, name, brand, address, locality, municipality, lat, lon, price, updated, updatedText, dist });
+    writeJSON(K.last, { ...lastResults, stations: stations.map(keep) });
   } catch (err) {
     if (seq !== searchSeq) return;
     const saved = readJSON(K.last);
@@ -418,7 +428,7 @@ function renderResults() {
   const shown = C.sortStations(prefs.showOld ? r.stations : current, prefs.sort);
   const sum = C.summary(current);
   const cheapestId = sum ? C.sortStations(current, 'price')[0].id : null;
-  const checked = `<div class="checked"><span>${icon('clock').replace('class="i"', 'class="i" style="width:15px;height:15px;vertical-align:-3px"')} ${searching ? 'Checking DGEG…' : `Checked with DGEG ${esc(C.fmtWhen(r.at))} · ${esc(C.ago(r.at))}`}</span>
+  const checked = `<div class="checked"><span>${icon('clock').replace('class="i"', 'class="i" style="width:15px;height:15px;vertical-align:-3px"')} ${searching ? 'Checking DGEG…' : `Checked ${esc(C.daysBetween(r.at) ? C.fmtWhen(r.at) : C.hhmm(r.at))} · ${esc(C.ago(r.at))}`}</span>
     <button type="button" class="btn ghost" data-refresh ${searching ? 'disabled' : ''}>${icon('refresh')}Refresh</button></div>`;
   const head = `<div class="card-pad" style="padding-bottom:10px"><div class="card-h" style="margin:0"><h2>${esc(fuel.name)}</h2><span class="aside">${current.length} station${current.length === 1 ? '' : 's'} within ${r.radius} km</span></div></div>`;
   const sumHtml = sum ? `<div class="sum" style="border-top:1px solid var(--border)">
@@ -432,7 +442,7 @@ function renderResults() {
     list = `<div class="empty"><b>No current prices within ${r.radius} km</b>${old.length} station${old.length === 1 ? ' hasn\'t' : 's haven\'t'} updated ${esc(fuel.name)} for ${C.OLD_DAYS} days or more.</div>`;
   } else {
     const min = sum ? sum.min : null;
-    list = `<ul class="st-list">${shown.map(s => stationRow(s, { best: s.id === cheapestId && prefs.sort === 'price', diff: min != null && C.priceAge(s.updated).level === 'ok' && s.id !== cheapestId ? s.price - min : null })).join('')}</ul>`;
+    list = `<ul class="st-list">${shown.map(s => stationRow(s, { best: s.id === cheapestId, diff: min != null && C.priceAge(s.updated).level === 'ok' && s.id !== cheapestId ? s.price - min : null })).join('')}</ul>`;
   }
   const foot = old.length ? `<div class="list-foot"><span>${prefs.showOld
       ? `Showing ${old.length} older price${old.length === 1 ? '' : 's'} (not updated for ${C.OLD_DAYS}+ days), flagged. They don't count towards cheapest and median.`
