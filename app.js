@@ -676,3 +676,13 @@ window.addEventListener('online', () => { if (lastResults && lastResults.stale) 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && place && lastResults && Date.now() - lastResults.at > C.FRESH_MS) runSearch();
 });
+
+// Ask the browser to keep this app's saved data (only when installed, to avoid a prompt on first visit).
+(async () => {
+  try {
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    if (installed && navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) {
+      await navigator.storage.persist();
+    }
+  } catch (_) {}
+})();

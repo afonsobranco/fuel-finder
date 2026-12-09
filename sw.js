@@ -2,7 +2,7 @@
    App shell: network first with a short timeout, falling back to the cache, so it opens offline and picks up
    new versions when online. DGEG answers are cross-origin and not handled here: app.js keeps them in its own
    cache with the time they were fetched. Bump VERSION when the shell changes. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'fuel-finder-' + VERSION;
 const SHELL = ['./', './index.html', './core.js', './app.js', './places.js', './manifest.webmanifest',
   './icons/favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
