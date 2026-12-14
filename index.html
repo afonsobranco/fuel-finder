@@ -118,7 +118,8 @@
     .label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
     .fgroup + .fgroup { margin-top: 14px; }
     .fhint { color: var(--faint); font-size: 12.5px; margin-top: 5px; }
-    .ferr { color: var(--danger); font-size: 13.5px; margin-top: 6px; }
+    .ferr { color: var(--danger); font-size: 13.5px; margin-top: 6px; min-height: 20px; line-height: 20px; }
+    .ferr:empty { margin-top: 2px; }
 
     .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; }
     .seg.full { display: flex; width: 100%; }
@@ -139,6 +140,17 @@
     .btn svg.i { width: 18px; height: 18px; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
+    /* Collapsed search: one line that opens the form again */
+    .form-sum { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font-size: 15px; font-weight: 600; }
+    .form-sum .fs-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .form-sum .fs-edit { color: var(--accent-strong); font-size: 14px; }
+    .form-sum .fs-chev { color: var(--muted); transition: transform .2s; }
+    .form-sum[aria-expanded="true"] .fs-chev { transform: rotate(180deg); }
+    #search-card.has-sum { padding-top: 6px; padding-bottom: 6px; }
+    #search-card.has-sum.open { padding-bottom: 16px; }
+    #search-card.has-sum.open #form-body { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+    #search-card.has-sum:not(.open) #form-body { display: none; }
+
     /* Location */
     .loc-row { display: flex; gap: 8px; }
     .loc-row .search { position: relative; flex: 1; min-width: 0; }
@@ -153,6 +165,7 @@
     .sugg li[aria-selected="true"], .sugg li:hover { background: var(--surface-2); }
     .sugg li.osm { color: var(--accent-strong); font-weight: 600; }
     .where { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 22px; }
+    .where:empty { display: none; }
     .where svg.i { width: 17px; height: 17px; color: var(--accent); }
     .where b { color: var(--text); font-weight: 650; }
     .opts { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
@@ -167,7 +180,7 @@
     .banner .btn { margin-top: 8px; }
     .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; vertical-align: 1px; }
     .pill.best { background: var(--ok-soft); color: var(--ok); }
-    .pill.old { background: var(--warn-soft); color: var(--warn); }
+    .pill.old, .pill.stale { background: var(--warn-soft); color: var(--warn); }
 
     /* Summary */
     .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; }
@@ -198,6 +211,9 @@
     .st-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: var(--faint); margin-top: 4px; align-items: center; }
     .st-meta .dist { color: var(--text); font-weight: 650; }
     .st-meta .old { color: var(--warn); font-weight: 650; }
+    .st-meta .dir-hint { margin-left: auto; color: var(--accent-strong); font-weight: 650; white-space: nowrap; }
+    .st.stale .st-price, .st.stale .st-name, .st.stale .st-addr { opacity: .62; }
+    .st.stale .st-meta .pill { margin-left: 2px; }
     .st-meta svg.i { width: 13px; height: 13px; vertical-align: -2px; }
     .star-btn { flex: none; width: 48px; border: 0; background: transparent; color: var(--faint); display: grid; place-items: center; border-radius: 12px; }
     .star-btn:hover { color: var(--star); background: var(--surface-2); }
@@ -207,6 +223,8 @@
     .empty { padding: 22px 16px; text-align: center; color: var(--muted); font-size: 14.5px; }
     .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
 
+    .slow-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 16px 2px; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft); color: var(--text); font-size: 14px; }
+    .slow-note svg.i { color: var(--warn); margin-top: 1px; }
     .skeleton { padding: 4px 0; }
     .skeleton div { height: 58px; margin: 10px 16px; border-radius: 10px; background: linear-gradient(90deg, var(--surface-2), var(--border), var(--surface-2)); background-size: 200% 100%; animation: sk 1.2s linear infinite; }
     @keyframes sk { to { background-position: -200% 0; } }
@@ -277,10 +295,11 @@
     .toast {
       position: fixed; z-index: 100; left: 50%; transform: translateX(-50%);
       bottom: calc(20px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); width: max-content;
-      display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 50px;
+      display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 16px; min-height: 50px;
       background: var(--text); color: var(--bg); border-radius: 14px; box-shadow: var(--shadow-lg); font-size: 14.5px;
     }
-    .toast button { border: 0; background: transparent; color: #fdba74; font-weight: 700; min-height: 40px; padding: 0 12px; border-radius: 8px; }
+    .toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toast button { flex: none; border: 0; background: transparent; color: #fdba74; font-weight: 700; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 10px; }
     @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast button { color: #c2410c; } }
     :root[data-theme="dark"] .toast button { color: #c2410c; }
 
@@ -303,7 +322,27 @@
       .layout > * + * { margin-top: 0; }
       .side { position: sticky; top: 16px; }
     }
-    @media (max-width: 374px) { .brand p { display: none; } .st-price { width: 70px; } .st-main { gap: 10px; } }
+    @media (max-width: 399px) { .brand p { display: none; } }
+    @media (max-width: 374px) { .st-price { width: 70px; } .st-main { gap: 10px; } }
+    @media (max-width: 359px) { .brand img { display: none; } header.top { gap: 6px; } }
+    /* Touch: 44px targets */
+    @media (pointer: coarse) {
+      .seg button, .seg.small button { min-height: 44px; }
+      .btn.small, .checked .btn { min-height: 44px; }
+      .loc-row .search .go { width: 44px; height: 44px; top: 1px; right: 1px; }
+      .map-sheet .sheet-close { width: 44px; height: 44px; top: 0; right: 0; }
+      .map-sheet .st-main { padding-right: 44px; }
+      .map-wrap .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+      .about a { display: inline-flex; align-items: center; min-height: 44px; }
+      .sugg li { min-height: 44px; align-items: center; }
+      .field { font-size: 16px; }
+    }
+    @media (min-width: 900px) {
+      #search-card .form-sum { display: none; }
+      #search-card.has-sum { padding: 16px; }
+      #search-card.has-sum:not(.open) #form-body { display: block; }
+      #search-card.has-sum.open #form-body { margin-top: 0; padding-top: 0; border-top: 0; }
+    }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
@@ -328,6 +367,7 @@
       <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
       <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/></symbol>
     </defs>
   </svg>
@@ -345,8 +385,13 @@
 
     <main class="layout stack">
       <div class="side stack">
-        <section class="card card-pad" aria-labelledby="search-h">
+        <section class="card card-pad" id="search-card" aria-labelledby="search-h">
           <h2 class="sr-only" id="search-h">Search</h2>
+          <button type="button" class="form-sum" id="form-sum" aria-expanded="true" aria-controls="form-body" hidden>
+            <span class="fs-text" id="form-sum-text"></span><span class="fs-edit" id="form-sum-edit">Edit</span>
+            <svg class="i fs-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </button>
+          <div id="form-body">
           <div class="fgroup">
             <label class="label" for="fuel">Fuel</label>
             <select class="field" id="fuel"></select>
@@ -362,7 +407,7 @@
               </div>
               <button type="button" class="btn icon-btn gps-btn" id="gps-btn" aria-label="Use my location" title="Use my location"><svg class="i" aria-hidden="true"><use href="#i-locate"/></svg><span>My location</span></button>
             </div>
-            <div class="ferr" id="place-err" hidden></div>
+            <div class="ferr" id="place-err" role="status"></div>
             <div class="where" id="where" aria-live="polite"></div>
           </div>
           <div class="opts">
@@ -377,6 +422,7 @@
                 <button type="button" data-sort="distance">Distance</button>
               </div>
             </div>
+          </div>
           </div>
         </section>
 

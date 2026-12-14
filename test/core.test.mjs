@@ -65,6 +65,17 @@ t('ages', () => {
   assert.deepEqual(C.priceAge(null, now), { level: 'unknown', days: null });
 });
 
+t('stale prices', () => {
+  const now = L(2026, 12, 8, 10, 0);
+  assert.equal(C.STALE_DAYS, 3);
+  assert.equal(C.isStale(L(2026, 12, 8, 7, 0), now), false);   // today
+  assert.equal(C.isStale(L(2026, 12, 5, 9, 0), now), false);   // 3 days: still fresh enough
+  assert.equal(C.isStale(L(2026, 12, 4, 23, 0), now), true);   // 4 days
+  assert.equal(C.isStale(L(2026, 12, 2, 9, 20), now), true);   // 6 days
+  assert.equal(C.isStale(L(2026, 12, 1, 23, 59), now), false); // 7 days is "old" (hidden), not "stale"
+  assert.equal(C.isStale(null, now), false);                   // unknown time has its own flag
+});
+
 t('stations from DGEG rows', () => {
   const s = C.normaliseStation(ROW);
   assert.equal(s.id, 94435);

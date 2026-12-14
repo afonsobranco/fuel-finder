@@ -50,8 +50,9 @@ function toast(msg, action, label = 'Undo') {
   (top || document.body).appendChild(el);
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 6000 : 3000);
+  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 5000 : 4000);
 }
+function hideToast() { clearTimeout(toastTimer); $('#toast').hidden = true; }
 
 /* ---------- Theme ---------- */
 function themeChoice() { const t = store.get(K.theme); return t === 'light' || t === 'dark' ? t : 'system'; }
@@ -187,13 +188,38 @@ function renderWhere() {
 }
 function setPlace(p, { search = true } = {}) {
   place = p; savePlace(); renderWhere();
+  if (search) formOpen = false; // got a place: fold the form away so the results are in view
+  renderFormSum();
   if (search) runSearch();
 }
 function placeError(msg) {
   const e = $('#place-err');
-  e.textContent = msg || ''; e.hidden = !msg;
+  e.textContent = msg || '';
   $('#place').setAttribute('aria-invalid', msg ? 'true' : 'false');
+  if (msg) setFormOpen(true);
 }
+
+/* ---------- Search form: a one-line summary once there is a place (tap to edit) ---------- */
+let formOpen = false;
+function setFormOpen(v) {
+  formOpen = v;
+  renderFormSum();
+}
+function renderFormSum() {
+  const card = $('#search-card'), b = $('#form-sum');
+  const has = !!place;
+  card.classList.toggle('has-sum', has);
+  card.classList.toggle('open', has && formOpen);
+  b.hidden = !has;
+  b.setAttribute('aria-expanded', String(has && formOpen));
+  if (!has) return;
+  const where = place.kind === 'gps' ? 'Your location' : place.label;
+  const text = `${curFuel().name} · ${where} · ${prefs.radius} km · ${prefs.sort === 'price' ? 'by price' : 'by distance'}`;
+  $('#form-sum-text').textContent = text;
+  $('#form-sum-edit').textContent = formOpen ? 'Done' : 'Edit';
+  b.setAttribute('aria-label', `${formOpen ? 'Hide' : 'Edit'} search: ${text}`);
+}
+$('#form-sum').addEventListener('click', () => setFormOpen(!formOpen));
 
 let locating = false;
 function locate({ quiet = false } = {}) {
@@ -257,6 +283,8 @@ async function submitPlace() {
   const q = placeInput.value.trim();
   if (!q) { placeError('Type a place or a postcode, or use your location.'); return; }
   if (suggSel >= 0) { pickSugg(suggSel); return; }
+  // The dropdown shows only "Search OpenStreetMap for …": Enter chooses it.
+  if (!$('#sugg').hidden && suggItems.length === 1 && suggItems[0].type === 'osm' && suggItems[0].q === q) { pickSugg(0); return; }
   const { PLACES } = await loadPlaces();
   const m = C.matchPlaces(q, PLACES, 1)[0];
   if (m) { suggItems = [{ type: 'place', place: m }]; pickSugg(0); return; }
@@ -322,6 +350,8 @@ async function osmSearch(q) {
 let lastResults = null;     // { fuelId, lat, lon, radius, at, stale, error, stations }
 let searchSeq = 0;
 let searching = false;
+let slowTimer = null, slow = false, scrollWhenDone = false;
+const SLOW_MS = 3000;
 
 function sameQuery(r) {
   return r && place && r.fuelId === prefs.fuel && r.radius === prefs.radius && Math.abs(r.lat - place.lat) < 1e-6 && Math.abs(r.lon - place.lon) < 1e-6;
@@ -337,7 +367,12 @@ async function runSearch({ force = false } = {}) {
     renderResults(); return;
   }
   searching = true;
-  if (!sameQuery(lastResults)) { lastResults = null; }
+  clearTimeout(slowTimer); slow = false;
+  if (!sameQuery(lastResults)) {
+    lastResults = null;
+    scrollWhenDone = true;
+    slowTimer = setTimeout(() => { if (searching && seq === searchSeq && !lastResults) { slow = true; renderResults(); } }, SLOW_MS);
+  }
   renderResults();
   try {
     const { DISTRICTS } = await loadPlaces();
@@ -363,7 +398,20 @@ async function runSearch({ force = false } = {}) {
     if (saved && sameQuery(saved)) lastResults = { ...saved, stale: true, error: navigator.onLine ? 'unreachable' : 'offline' };
     else lastResults = { ...q, failed: true, error: navigator.onLine ? 'unreachable' : 'offline', message: String(err && err.message || err) };
   } finally {
-    if (seq === searchSeq) { searching = false; renderResults(); }
+    if (seq === searchSeq) {
+      searching = false; clearTimeout(slowTimer); slow = false;
+      renderResults();
+      if (scrollWhenDone) { scrollWhenDone = false; scrollToResults(); }
+    }
+  }
+}
+/* On a one-column layout, bring the results into view when they arrive (if they start well below the top). */
+function scrollToResults() {
+  if (matchMedia('(min-width: 900px)').matches) return;
+  const box = $('#results'), r = box.getBoundingClientRect();
+  if (r.top > innerHeight * 0.45 || r.top < 0) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('#results-wrap').scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
   }
 }
 
@@ -371,16 +419,18 @@ async function runSearch({ force = false } = {}) {
 function stationRow(s, { best = false, diff = null, fav = isFav(s.id) } = {}) {
   const age = C.priceAge(s.updated);
   const when = s.updated ? `${C.fmtWhen(s.updated)} (${C.ago(s.updated)})` : (s.updatedText || 'unknown');
+  const stale = C.isStale(s.updated);
+  const staleTxt = stale ? `<span class="pill stale" title="Last updated ${age.days} days ago">Stale</span>` : '';
   const oldTxt = age.level === 'old' ? `<span class="old">${icon('alert')} Not updated for ${age.days} days</span>` : age.level === 'unknown' ? `<span class="old">${icon('alert')} Update time unknown</span>` : '';
   const name = s.brand && !s.name.toLowerCase().includes(s.brand.toLowerCase()) ? `${s.brand} · ${s.name}` : s.name;
   const addr = [s.address, s.locality].filter(Boolean).join(', ');
-  return `<li class="st${best ? ' first' : ''}" data-id="${s.id}">
-    <a class="st-main" href="${esc(C.directionsUrl(s, IOS))}" target="_blank" rel="noopener" aria-label="${esc(`${C.fmtPrice(s.price)} euros per ${unit() === 'L' ? 'litre' : unit()} at ${name}, ${s.dist != null ? C.fmtKm(s.dist) + ' away. ' : ''}Directions.`)}">
+  return `<li class="st${best ? ' first' : ''}${stale ? ' stale' : ''}" data-id="${s.id}">
+    <a class="st-main" href="${esc(C.directionsUrl(s, IOS))}" target="_blank" rel="noopener" aria-label="${esc(`${C.fmtPrice(s.price)} euros per ${unit() === 'L' ? 'litre' : unit()} at ${name}, ${s.dist != null ? C.fmtKm(s.dist) + ' away. ' : ''}${stale ? `Price not updated for ${age.days} days. ` : ''}Opens directions in your maps app.`)}">
       <div class="st-price"><b>${C.fmtPrice(s.price)}</b><small>€/${esc(unit())}</small>${diff != null ? `<span class="diff">${diff === 0 ? '' : C.fmtDiff(diff)}</span>` : ''}</div>
       <div class="st-info">
         <div class="st-name">${esc(name)} ${best ? '<span class="pill best">Cheapest</span>' : ''}</div>
         <div class="st-addr">${esc(addr)}</div>
-        <div class="st-meta">${s.dist != null ? `<span class="dist">${icon('nav')} ${C.fmtKm(s.dist)}</span>` : ''}<span>${icon('clock')} Updated ${esc(when)}</span>${oldTxt}</div>
+        <div class="st-meta">${s.dist != null ? `<span class="dist">${icon('nav')} ${C.fmtKm(s.dist)}</span>` : ''}<span>${icon('clock')} Updated ${esc(when)}</span>${staleTxt}${oldTxt}<span class="dir-hint" aria-hidden="true">Directions ↗</span></div>
       </div>
     </a>
     <button type="button" class="star-btn" data-star="${s.id}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites: ${esc(name)}" title="${fav ? 'Remove from favourites' : 'Add to favourites'}">${icon('star')}</button>
@@ -400,6 +450,7 @@ function statusBanner(r) {
 function renderResults() {
   const box = $('#results'), st = $('#status');
   renderViewBar();
+  renderFormSum();
   unmountMap(); // put back below only if this render shows results in the Map view
   if (!place) {
     st.innerHTML = '';
@@ -411,7 +462,7 @@ function renderResults() {
   const r = lastResults;
   if (!r) {
     st.innerHTML = '';
-    box.innerHTML = `<div class="skeleton" aria-label="Loading prices"><div></div><div></div><div></div></div>`;
+    box.innerHTML = `${slow ? `<div class="slow-note" role="status">${icon('clock')}<span><b>DGEG is slow, still loading…</b> The official price list can take up to 15 seconds. Hang on.</span></div>` : ''}<div class="skeleton" aria-label="Loading prices"><div></div><div></div><div></div></div>`;
     return;
   }
   if (r.outside) {
@@ -470,7 +521,7 @@ function renderViewBar() {
 }
 function setView(v) {
   if (v === prefs.view) return;
-  prefs.view = v; savePrefs();
+  prefs.view = v; savePrefs(); hideToast();
   if (v === 'list') selectedId = null;
   renderResults();
 }
@@ -643,16 +694,17 @@ function favRow(f, _x, note) {
     <a class="st-main" href="${esc(C.directionsUrl(f, IOS))}" target="_blank" rel="noopener" aria-label="${esc(name)}: directions">
       <div class="st-price"><b style="color:var(--faint)">–</b></div>
       <div class="st-info"><div class="st-name">${esc(name)}</div><div class="st-addr">${esc([f.address, f.locality].filter(Boolean).join(', '))}</div>
-      <div class="st-meta">${f.dist != null ? `<span class="dist">${icon('nav')} ${C.fmtKm(f.dist)}</span>` : ''}<span>${esc(note)}</span></div></div>
+      <div class="st-meta">${f.dist != null ? `<span class="dist">${icon('nav')} ${C.fmtKm(f.dist)}</span>` : ''}<span>${esc(note)}</span><span class="dir-hint" aria-hidden="true">Directions ↗</span></div></div>
     </a>
     <button type="button" class="star-btn" data-star="${f.id}" aria-pressed="true" aria-label="Remove from favourites: ${esc(name)}" title="Remove from favourites">${icon('star')}</button>
   </li>`;
 }
 
 /* ---------- Dialogs ---------- */
-$('#info-btn').addEventListener('click', () => { $('#old-days').textContent = C.OLD_DAYS; $('#info-dlg').showModal(); });
+$('#info-btn').addEventListener('click', () => { hideToast(); $('#old-days').textContent = C.OLD_DAYS; $('#info-dlg').showModal(); });
 $$('dialog').forEach(d => {
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  d.addEventListener('close', hideToast);
 });
 
 /* ---------- Start ---------- */

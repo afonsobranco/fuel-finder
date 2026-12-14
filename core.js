@@ -5,6 +5,7 @@ export const SOURCE_URL = 'https://precoscombustiveis.dgeg.gov.pt/';
 
 export const FRESH_MS = 15 * 60 * 1000;   // reuse a DGEG answer for 15 minutes before asking again
 export const REFRESH_GAP_MS = 60 * 1000;  // a manual refresh never asks for the same thing twice within a minute
+export const STALE_DAYS = 3;              // a price older than this many calendar days (but still current) is dimmed and tagged "Stale"
 export const OLD_DAYS = 7;                // prices the station hasn't updated for this long are flagged and hidden by default
 export const RADII = [2, 5, 10, 25];
 export const MAX_FAVS = 20;
@@ -117,6 +118,12 @@ export function priceAge(updated, now = Date.now()) {
   if (updated == null) return { level: 'unknown', days: null };
   const days = daysBetween(updated, now);
   return { level: days >= OLD_DAYS ? 'old' : 'ok', days };
+}
+
+/* True for a price that still counts as current (under OLD_DAYS) but is more than STALE_DAYS calendar days old. */
+export function isStale(updated, now = Date.now()) {
+  const a = priceAge(updated, now);
+  return a.level === 'ok' && a.days > STALE_DAYS;
 }
 
 /* ---------- Geography ---------- */
